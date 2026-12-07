@@ -5,7 +5,7 @@
  *            network-first for API calls.
  */
 
-const CACHE_NAME = 'ecoflow-v1';
+const CACHE_NAME = 'ecoflow-v2';
 
 const SHELL_ASSETS = [
   '/',
@@ -13,7 +13,7 @@ const SHELL_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing ecoflow-v1');
+  console.log('[SW] Installing ecoflow-v2');
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[SW] Pre-caching app shell');
@@ -24,7 +24,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating ecoflow-v1');
+  console.log('[SW] Activating ecoflow-v2');
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -48,10 +48,25 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   if (url.origin !== self.location.origin) return;
 
+  // Network-first for HTML/navigation so new deployments are never stuck on stale index.html
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) {
-        console.log('[SW] Serving from cache:', request.url);
         return cached;
       }
       return fetch(request).then((networkResponse) => {
@@ -60,10 +75,6 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return networkResponse;
-      }).catch(() => {
-        if (request.mode === 'navigate') {
-          return caches.match('/index.html');
-        }
       });
     })
   );

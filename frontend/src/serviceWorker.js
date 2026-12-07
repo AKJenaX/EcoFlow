@@ -5,7 +5,7 @@
  *            network-first for API calls.
  */
 
-const CACHE_NAME = 'ecoflow-v1';
+const CACHE_NAME = 'ecoflow-v2';
 
 // App shell assets to pre-cache on install
 const SHELL_ASSETS = [
@@ -15,7 +15,7 @@ const SHELL_ASSETS = [
 
 // ── Install: pre-cache app shell ─────────────────────────────────────────────
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing ecoflow-v1');
+  console.log('[SW] Installing ecoflow-v2');
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[SW] Pre-caching app shell');
@@ -28,7 +28,7 @@ self.addEventListener('install', (event) => {
 
 // ── Activate: clean up old caches ────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating ecoflow-v1');
+  console.log('[SW] Activating ecoflow-v2');
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -44,7 +44,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// ── Fetch: cache-first for shell, network-first for API ──────────────────────
+// ── Fetch: network-first for HTML/navigation, cache-first for hashed assets ───
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -52,12 +52,26 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests and cross-origin API calls
   if (request.method !== 'GET') return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-  if (!url.origin.startsWith(self.location.origin)) return;
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) {
-        console.log('[SW] Serving from cache:', request.url);
         return cached;
       }
       // Network fallback — also cache successful responses
@@ -67,11 +81,6 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return networkResponse;
-      }).catch(() => {
-        // Offline fallback: serve index.html for navigation requests
-        if (request.mode === 'navigate') {
-          return caches.match('/index.html');
-        }
       });
     })
   );
