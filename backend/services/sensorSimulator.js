@@ -58,10 +58,13 @@ async function tick() {
               COALESCE(t.gps_lng, 77.5946) AS gps_lng,
               COALESCE(t.battery_pct, 80) AS battery_pct
        FROM Bin b
-       LEFT JOIN telemetry_events t
-         ON t.id = (
-           SELECT MAX(id) FROM telemetry_events WHERE bin_id = b.Bin_ID
-         )`
+       LEFT JOIN (
+         SELECT bin_id, MAX(id) AS max_id
+         FROM telemetry_events
+         WHERE bin_id IS NOT NULL
+         GROUP BY bin_id
+       ) latest ON latest.bin_id = b.Bin_ID
+       LEFT JOIN telemetry_events t ON t.id = latest.max_id`
     );
 
     for (const bin of bins) {

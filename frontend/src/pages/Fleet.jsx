@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { fleetData as mockFleet, fleetSummary as mockSummary } from "../data/mockData";
-import { getDrivers, getVehicles } from "../services/api.js";
+import { getDrivers, getVehicles, getApiErrorMessage } from "../services/api.js";
 import StatCard from "../widgets/StatCard.jsx";
 import Spinner from "../widgets/Spinner.jsx";
 
@@ -70,8 +70,8 @@ export default function Fleet() {
             underMaintenance: merged.filter((f) => f.status === "Under Maintenance").length
           });
         }
-      } catch {
-        if (!cancelled) setError("API unavailable — showing mock data.");
+      } catch (err) {
+        if (!cancelled) setError(getApiErrorMessage(err));
       } finally {
         if (!cancelled) setLoading(false);
       }

@@ -4,7 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import { Icon } from "leaflet";
 import { Search, CalendarPlus, X, TrendingUp, Plus } from "lucide-react";
 import { binMarkers as mockBins } from "../data/mockData.js";
-import { getBins, createPickupRequest, getBinPrediction, getVehicles, getAuthorities, addBin } from "../services/api.js";
+import { getBins, createPickupRequest, getBinPrediction, getVehicles, getAuthorities, addBin, getApiErrorMessage } from "../services/api.js";
 import Spinner from "../widgets/Spinner.jsx";
 
 // ── Fill Prediction Panel ─────────────────────────────────────────────────────
@@ -413,8 +413,8 @@ export default function Bins() {
       if (list.length > 0) {
         setBins(list.map(mapApiBin));
       }
-    } catch {
-      setError("API unavailable — showing mock data.");
+    } catch (err) {
+      setError(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }

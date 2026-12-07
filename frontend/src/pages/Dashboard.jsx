@@ -6,9 +6,14 @@ import {
 import { AlertCircle, TrendingUp, Zap, Trash2, Radio } from "lucide-react";
 import {
   weeklyCollectionData, wasteTypeData,
-  recentAlerts as mockAlerts
+  recentAlerts as mockAlerts,
+  dashboardStats as mockStats,
+  binMarkers as mockBins
 } from "../data/mockData.js";
-import { getIncidents, getPickupRequests, updatePickupRequest, getAnalytics, getBins } from "../services/api.js";
+import {
+  getIncidents, getPickupRequests, updatePickupRequest,
+  getAnalytics, getBins, getApiErrorMessage
+} from "../services/api.js";
 import { onMessage } from "../services/socket.js";
 import StatCard from "../widgets/StatCard.jsx";
 import Spinner from "../widgets/Spinner.jsx";
@@ -95,6 +100,7 @@ export default function Dashboard() {
     avgFillLevel: "-",
     alertsToday: "-"
   });
+  const [statsError, setStatsError] = useState("");
 
   // Fetch critical bins for dashboard mini-map
   useEffect(() => {
@@ -117,6 +123,9 @@ export default function Dashboard() {
         }
       } catch (err) {
         console.error("Failed to fetch bins in dashboard:", err);
+        if (!cancelled && err?.status !== 401) {
+          setCriticalBins(mockBins.filter((b) => b.fillPercentage >= 80));
+        }
       }
     }
     fetchBins();
@@ -133,8 +142,8 @@ export default function Dashboard() {
         if (!cancelled && list.length > 0) {
           setAlerts(list.map(mapIncident));
         }
-      } catch {
-        if (!cancelled) setAlertsError("API unavailable — showing mock data.");
+      } catch (err) {
+        if (!cancelled) setAlertsError(getApiErrorMessage(err));
       } finally {
         if (!cancelled) setAlertsLoading(false);
       }
@@ -150,10 +159,10 @@ export default function Dashboard() {
       try {
         const data = await getAnalytics();
         if (!cancelled && data) {
-          const total_bins = data.telemetryStats?.total_bins ?? "-";
+          const total_bins = data.telemetryStats?.total_bins ?? 0;
           const total_incidents = data.incidentStats?.total_incidents ?? 0;
-          const avg_fill_pct = data.telemetryStats?.avg_fill_pct 
-            ? Math.round(parseFloat(data.telemetryStats.avg_fill_pct)) 
+          const avg_fill_pct = data.telemetryStats?.avg_fill_pct
+            ? Math.round(parseFloat(data.telemetryStats.avg_fill_pct))
             : 0;
           const critical_incidents = data.incidentStats?.critical_incidents ?? 0;
 
@@ -166,6 +175,12 @@ export default function Dashboard() {
         }
       } catch (err) {
         console.error("Failed to fetch analytics stats:", err);
+        if (!cancelled) {
+          setStatsError(getApiErrorMessage(err));
+          if (err?.status !== 401) {
+            setStats(mockStats);
+          }
+        }
       }
     }
     fetchStats();
@@ -233,6 +248,10 @@ export default function Dashboard() {
         <p className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Overview</p>
         <h1 className="mt-1 text-3xl font-bold text-[#1a3a2a] tracking-tight">Dashboard</h1>
       </header>
+
+      {statsError && (
+        <div className="rounded-lg bg-yellow-50 border border-yellow-200 px-4 py-2 text-xs text-yellow-700">{statsError}</div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Trash2} label="Total Bins" value={stats.totalBins} bgColor="bg-blue-500" />

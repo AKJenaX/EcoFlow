@@ -4,8 +4,7 @@ import L from "leaflet";
 import { binMarkers, routePaths } from "../data/mockData";
 import "leaflet/dist/leaflet.css";
 import { Navigation, Loader2 } from "lucide-react";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { optimizeRoute } from "../services/api.js";
 
 // Create custom bin markers with fill-based colors
 const createBinMarker = (fillPercentage) => {
@@ -66,12 +65,7 @@ export default function MapPage() {
     setOptimizedRoute(null);
     setRoadPath([]);
     try {
-      const token = localStorage.getItem("accessToken");
-      const res = await fetch(`${BASE_URL}/api/routes/optimize?threshold=${threshold}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = await optimizeRoute(threshold);
       setOptimizedRoute(data);
 
       // Fetch actual road network geometry from OSRM

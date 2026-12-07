@@ -18,6 +18,7 @@ import {
   wasteCategoryData,
   collectionLogs
 } from "../data/mockData.js";
+import { apiFetch } from "../services/api.js";
 
 const COLORS = ["#84cc16", "#22c55e", "#16a34a", "#15803d"];
 
@@ -25,15 +26,9 @@ export default function Reports() {
   const [startDate, setStartDate] = useState("2024-05-01");
   const [endDate, setEndDate] = useState("2024-06-04");
 
-  const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
-
   const triggerDownload = async (endpoint, filename) => {
     try {
-      const token = localStorage.getItem("accessToken");
-      const res = await fetch(`${BASE_URL}${endpoint}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await apiFetch(endpoint);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

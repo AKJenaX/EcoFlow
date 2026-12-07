@@ -13,12 +13,13 @@ router.get('/', asyncHandler(async (req, res) => {
            t.gps_lng, 
            t.fill_pct
     FROM Bin b
-    LEFT JOIN telemetry_events t ON t.bin_id = b.Bin_ID
-      AND t.id = (
-        SELECT MAX(id) 
-        FROM telemetry_events 
-        WHERE bin_id = b.Bin_ID
-      )
+    LEFT JOIN (
+      SELECT bin_id, MAX(id) AS max_id
+      FROM telemetry_events
+      WHERE bin_id IS NOT NULL
+      GROUP BY bin_id
+    ) latest ON latest.bin_id = b.Bin_ID
+    LEFT JOIN telemetry_events t ON t.id = latest.max_id
   `);
   res.json(rows);
 }));

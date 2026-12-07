@@ -129,6 +129,9 @@ router.get(
   requireAuth,
   requirePermission('analytics.read'),
   asyncHandler(async (_req, res) => {
+    const [[binStats]] = await executeQuery(
+      `SELECT COUNT(*) AS total_bins FROM Bin`
+    );
     const [[incidentStats]] = await executeQuery(
       `SELECT
         COUNT(*) AS total_incidents,
@@ -138,11 +141,23 @@ router.get(
     );
     const [[telemetryStats]] = await executeQuery(
       `SELECT
-        COUNT(DISTINCT bin_id) AS total_bins,
-        AVG(fill_pct) AS avg_fill_pct
-      FROM telemetry_events`
+        COUNT(DISTINCT te.bin_id) AS active_telemetry_bins,
+        AVG(te.fill_pct) AS avg_fill_pct
+      FROM telemetry_events te
+      JOIN (
+        SELECT bin_id, MAX(id) AS max_id
+        FROM telemetry_events
+        WHERE bin_id IS NOT NULL
+        GROUP BY bin_id
+      ) latest ON latest.max_id = te.id`
     );
-    res.json({ incidentStats, telemetryStats });
+    res.json({
+      incidentStats,
+      telemetryStats: {
+        total_bins: Number(binStats?.total_bins || 0) || Number(telemetryStats?.active_telemetry_bins || 0),
+        avg_fill_pct: telemetryStats?.avg_fill_pct ?? null
+      }
+    });
   })
 );
 

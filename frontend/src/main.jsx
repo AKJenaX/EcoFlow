@@ -11,10 +11,10 @@ import MapPage from "./pages/MapPage.jsx";
 import Login from "./pages/Login.jsx";
 import Authority from "./pages/Authority.jsx";
 import Register from "./pages/Register.jsx";
+import { hasValidAccessToken } from "./services/api.js";
 
 function ProtectedRoute() {
-  const token = localStorage.getItem("accessToken");
-  if (!token) return <Navigate to="/login" replace />;
+  if (!hasValidAccessToken()) return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 
