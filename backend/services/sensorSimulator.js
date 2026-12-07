@@ -10,6 +10,7 @@
 
 import { executeQuery } from '../db.js';
 import { broadcast } from './wsServer.js';
+import { getCoordinatesForLocation } from '../utils/locationCoordinates.js';
 
 const FILL_ALERT_THRESHOLD = 85;
 const DEFAULT_INTERVAL_MS = 30_000;
@@ -20,32 +21,6 @@ function randomDelta() {
   // ±2 to ±8 percent, with realistic upward bias (bins fill more than they empty)
   const sign = Math.random() < 0.75 ? 1 : -1; // 75% chance to increase
   return sign * (2 + Math.random() * 6);
-}
-
-const locationCoordinates = {
-  'Koramangala': { lat: 12.9352, lng: 77.6245 },
-  'Market Road': { lat: 12.9716, lng: 77.5946 },
-  'Indiranagar': { lat: 13.0011, lng: 77.6394 },
-  'Whitefield': { lat: 12.9698, lng: 77.7499 },
-  'Central Depot': { lat: 12.9789, lng: 77.5905 },
-  'West Substation 2': { lat: 12.9469, lng: 77.6138 },
-  'Maintenance Dept': { lat: 13.0285, lng: 77.6706 },
-  'Inspection Unit 1': { lat: 13.0051, lng: 77.5507 },
-  'Inspection Unit 2': { lat: 12.9141, lng: 77.6102 },
-  'South Zone': { lat: 12.9226, lng: 77.5861 },
-  'Central Logistics': { lat: 12.9592, lng: 77.6433 }
-};
-
-function getCoordinatesForLocation(location, binId) {
-  if (location && locationCoordinates[location]) {
-    return locationCoordinates[location];
-  }
-  const latOffset = ((binId * 17) % 100) / 1000 - 0.05;
-  const lngOffset = ((binId * 31) % 100) / 1000 - 0.05;
-  return {
-    lat: 12.9716 + latOffset,
-    lng: 77.5946 + lngOffset
-  };
 }
 
 async function tick() {

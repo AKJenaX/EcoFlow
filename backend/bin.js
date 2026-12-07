@@ -4,6 +4,7 @@ import { asyncHandler } from './middleware/asyncHandler.js';
 import { requireAuth, requirePermission } from './middleware/auth.js';
 import { auditAction } from './middleware/audit.js';
 import { predictFillLevel } from './services/fillPredictor.js';
+import { getCoordinatesForLocation } from './utils/locationCoordinates.js';
 const router = express.Router();
 
 router.get('/', asyncHandler(async (req, res) => {
@@ -29,6 +30,13 @@ router.post('/add', requireAuth, requirePermission('bin.write'), auditAction('cr
   const [result] = await db.execute(
     'INSERT INTO Bin (Capacity, GSM_Number, Installation_Date, Assigned_Location, Vehicle_ID, Authority_ID) VALUES (?, ?, ?, ?, ?, ?)',
     [Capacity, GSM_Number, Installation_Date, Assigned_Location, Vehicle_ID, Authority_ID]
+  );
+  const coords = getCoordinatesForLocation(Assigned_Location, result.insertId);
+  await db.execute(
+    `INSERT INTO telemetry_events
+       (bin_id, fill_pct, smoke_detected, tilt_detected, battery_pct, gps_lat, gps_lng, source_device)
+     VALUES (?, 0, false, false, 100, ?, ?, 'registration')`,
+    [result.insertId, coords.lat, coords.lng]
   );
   res.json({ message: 'Bin added', id: result.insertId });
 }));

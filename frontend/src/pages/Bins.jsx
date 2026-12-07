@@ -48,11 +48,39 @@ function PredictionPanel({ binId }) {
   );
 }
 
+const LOCATION_COORDINATES = {
+  "Koramangala": { lat: 12.9352, lng: 77.6245 },
+  "Market Road": { lat: 12.9716, lng: 77.5946 },
+  "Indiranagar": { lat: 13.0011, lng: 77.6394 },
+  "Whitefield": { lat: 12.9698, lng: 77.7499 },
+  "Central Depot": { lat: 12.9789, lng: 77.5905 },
+  "West Substation 2": { lat: 12.9469, lng: 77.6138 },
+  "Maintenance Dept": { lat: 13.0285, lng: 77.6706 },
+  "Inspection Unit 1": { lat: 13.0051, lng: 77.5507 },
+  "Inspection Unit 2": { lat: 12.9141, lng: 77.6102 },
+  "South Zone": { lat: 12.9226, lng: 77.5861 },
+  "Central Logistics": { lat: 12.9592, lng: 77.6433 }
+};
+
+function resolveFallbackCoords(area, id) {
+  const numericId = Number(id) || 0;
+  const base = LOCATION_COORDINATES[area];
+  if (base) {
+    const jitterLat = ((numericId % 7) - 3) * 0.0015;
+    const jitterLng = (((numericId * 3) % 7) - 3) * 0.0015;
+    return { lat: base.lat + jitterLat, lng: base.lng + jitterLng };
+  }
+  return {
+    lat: 12.9716 + (((numericId * 17) % 100) / 1000 - 0.05),
+    lng: 77.5946 + (((numericId * 31) % 100) / 1000 - 0.05)
+  };
+}
+
 const createMarkerIcon = (fillPercentage) => {
   let color;
-  if (fillPercentage >= 90) {
+  if (fillPercentage >= 80) {
     color = "red";
-  } else if (fillPercentage >= 75) {
+  } else if (fillPercentage >= 60) {
     color = "orange";
   } else {
     color = "green";
@@ -68,24 +96,29 @@ const createMarkerIcon = (fillPercentage) => {
 };
 
 const getFillColor = (fillPercentage) => {
-  if (fillPercentage >= 90) return "bg-red-50 border-l-4 border-red-500";
-  if (fillPercentage >= 75) return "bg-yellow-50 border-l-4 border-yellow-500";
+  if (fillPercentage >= 80) return "bg-red-50 border-l-4 border-red-500";
+  if (fillPercentage >= 60) return "bg-yellow-50 border-l-4 border-yellow-500";
   return "bg-emerald-50 border-l-4 border-emerald-500";
 };
 
 const getStatusColor = (fillPercentage) => {
-  if (fillPercentage >= 90) return "text-red-700 font-semibold";
-  if (fillPercentage >= 75) return "text-yellow-700 font-semibold";
+  if (fillPercentage >= 80) return "text-red-700 font-semibold";
+  if (fillPercentage >= 60) return "text-yellow-700 font-semibold";
   return "text-emerald-700 font-semibold";
 };
 
 function mapApiBin(apiBin) {
+  const id = apiBin.Bin_ID || apiBin.id || "Unknown";
+  const area = apiBin.Assigned_Location || apiBin.area || "Unknown";
+  const fallback = resolveFallbackCoords(area, id);
+  const parsedLat = parseFloat(apiBin.gps_lat ?? apiBin.lat);
+  const parsedLng = parseFloat(apiBin.gps_lng ?? apiBin.lng);
   return {
-    id: apiBin.Bin_ID || apiBin.id || "Unknown",
-    area: apiBin.Assigned_Location || apiBin.area || "Unknown",
-    lat: parseFloat(apiBin.gps_lat || apiBin.lat || 12.9716),
-    lng: parseFloat(apiBin.gps_lng || apiBin.lng || 77.5946),
-    fillPercentage: parseInt(apiBin.fill_pct || apiBin.fillPercentage || 0),
+    id,
+    area,
+    lat: Number.isFinite(parsedLat) ? parsedLat : fallback.lat,
+    lng: Number.isFinite(parsedLng) ? parsedLng : fallback.lng,
+    fillPercentage: parseInt(apiBin.fill_pct ?? apiBin.fillPercentage ?? 0, 10),
     capacity: apiBin.Capacity || "-",
     gsm: apiBin.GSM_Number || "-",
     lastCollected: apiBin.lastCollected || "-"
@@ -428,7 +461,8 @@ export default function Bins() {
   }, []);
 
   const filteredBins = bins.filter((bin) => {
-    const matchesSearch = bin.area.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = bin.area.toLowerCase().includes(q) || String(bin.id).toLowerCase().includes(q);
     if (!matchesSearch) return false;
 
     if (filterTab === "critical") return bin.fillPercentage >= 80;
@@ -480,11 +514,16 @@ export default function Bins() {
         <Spinner size="lg" className="py-20" />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1fr_320px] h-[600px] overflow-hidden rounded-xl border border-slate-200 shadow-md">
-          <div className="overflow-hidden rounded-l-xl bg-slate-100">
+          <div className="min-h-0 overflow-hidden rounded-l-xl bg-slate-100">
             <MapContainer center={[12.9716, 77.5946]} zoom={12} style={{ height: "100%", width: "100%" }} className="z-0">
               <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' />
               {filteredBins.map((bin) => (
-                <Marker key={bin.id} position={[bin.lat, bin.lng]} icon={createMarkerIcon(bin.fillPercentage)}>
+                <Marker
+                  key={bin.id}
+                  position={[bin.lat, bin.lng]}
+                  icon={createMarkerIcon(bin.fillPercentage)}
+                  zIndexOffset={bin.fillPercentage >= 80 ? 500 : bin.fillPercentage}
+                >
                   <Popup>
                     <div className="space-y-2 text-sm">
                       <p className="font-semibold text-slate-900">{bin.id}</p>
@@ -508,7 +547,7 @@ export default function Bins() {
             </MapContainer>
           </div>
 
-          <div className="flex flex-col bg-white rounded-r-xl">
+          <div className="flex min-h-0 flex-col overflow-hidden bg-white rounded-r-xl">
             <div className="border-b border-slate-200 p-4 space-y-3">
               <div className="relative">
                 <input type="text" placeholder="Search area..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
@@ -530,7 +569,7 @@ export default function Bins() {
                 </button>
                 <button
                   onClick={() => setFilterTab("warning")}
-                  className={`px-2 py-1 rounded-lg border transition shrink-0 ${filterTab === "warning" ? "bg-yellow-500 text-white border-yellow-500" : "bg-yellow-50 text-yellow-750 border-yellow-100 hover:bg-yellow-100/50"}`}
+                  className={`px-2 py-1 rounded-lg border transition shrink-0 ${filterTab === "warning" ? "bg-yellow-500 text-white border-yellow-500" : "bg-yellow-50 text-yellow-700 border-yellow-100 hover:bg-yellow-100/50"}`}
                 >
                   60-80%
                 </button>
@@ -543,7 +582,7 @@ export default function Bins() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               <div className="space-y-2 p-4">
                 {filteredBins.length > 0 ? filteredBins.map((bin) => (
                   <div key={bin.id} className={`rounded-xl p-3.5 cursor-pointer shadow-sm hover:shadow-md transition-all duration-200 transform hover:-translate-y-0.5 ${getFillColor(bin.fillPercentage)} ${selectedBin?.id === bin.id ? 'ring-2 ring-offset-1 ring-emerald-500' : ''}`}
@@ -567,7 +606,7 @@ export default function Bins() {
                         <span className={getStatusColor(bin.fillPercentage)}>{bin.fillPercentage}%</span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                        <div className={`h-full transition-all ${bin.fillPercentage >= 90 ? "bg-red-500" : bin.fillPercentage >= 75 ? "bg-yellow-500" : "bg-emerald-500"}`} style={{ width: `${bin.fillPercentage}%` }} />
+                        <div className={`h-full transition-all ${bin.fillPercentage >= 80 ? "bg-red-500" : bin.fillPercentage >= 60 ? "bg-yellow-500" : "bg-emerald-500"}`} style={{ width: `${bin.fillPercentage}%` }} />
                       </div>
                       <p className="text-[11px] text-slate-500">{bin.lastCollected}</p>
                       <PredictionPanel key={bin.id} binId={bin.id} />
