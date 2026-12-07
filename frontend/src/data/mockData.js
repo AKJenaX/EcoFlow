@@ -84,16 +84,16 @@ export const binMarkers = [
   {
     id: "BIN-104",
     area: "Market Road",
-    lat: 12.9716,
-    lng: 77.5946,
+    lat: 12.9613,
+    lng: 77.5746,
     fillPercentage: 94,
     lastCollected: "5 hours ago"
   },
   {
     id: "BIN-107",
     area: "Indiranagar",
-    lat: 13.0011,
-    lng: 77.6394,
+    lat: 12.9784,
+    lng: 77.6408,
     fillPercentage: 28,
     lastCollected: "1 hour ago"
   },
@@ -494,10 +494,10 @@ export const routePaths = [
     zone: "Indiranagar",
     status: "In Progress",
     path: [
-      [13.0011, 77.6394],
-      [13.0040, 77.6360],
-      [13.0070, 77.6330],
-      [13.0100, 77.6300]
+      [12.9784, 77.6408],
+      [12.9810, 77.6380],
+      [12.9840, 77.6350],
+      [12.9870, 77.6320]
     ]
   },
   {
